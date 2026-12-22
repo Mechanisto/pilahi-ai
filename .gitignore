@@ -1,0 +1,53 @@
+# Python & Virtual Environment
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+venv/
+.venv/
+env/
+.pytest_cache/
+.mypy_cache/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Frontend (Node / Vite / React)
+node_modules/
+dist/
+build/
+.vite/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Model & Dataset Lokal (biarkan best_dcbp.pkl tetap ikut ter-push untuk deploy)
+*.pkl
+!best_dcbp.pkl
+!**/best_dcbp.pkl
+dataset/
+data/
+*.zip
+*.tar.gz
+
+# Logs & Temporary Files
+*.log
+logs/
+tmp/
+temp/
+uploads/
+
+# IDE & Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS Files
+.DS_Store
+Thumbs.db
+desktop.ini
+

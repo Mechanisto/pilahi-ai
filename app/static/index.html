@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pilahi.ai — Pemilah Sampah Pintar Berbasis AI</title>
+  <meta name="description" content="Foto atau unggah gambar sampah untuk langsung mengetahui jenis material, warna tempat sampah, dan tips penanganannya dengan akurasi 91,69%." />
+  <meta property="og:title" content="Pilahi.ai — Pemilah Sampah Pintar" />
+  <meta property="og:description" content="Klasifikasi 9 jenis sampah secara instan dari foto kamera HP atau upload gambar." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Cpath d='M32 14c-8 10-14 16-14 25a14 14 0 0 0 28 0c0-9-6-15-14-25z' fill='%23FFFFFF'/%3E%3Cpath d='M32 24v22M26 36l6-6 6 6' stroke='%23059669' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            emerald: {
+              50: '#ECFDF5',
+              100: '#D1FAE5',
+              600: '#059669',
+              700: '#047857',
+              800: '#065F46',
+            },
+            sage: '#F4F8F5',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background: #F4F8F5; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .fade-in { animation: fadeIn 0.25s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white/90 backdrop-blur border-b border-emerald-100 sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3C7 9 5 12.5 5 16a7 7 0 0 0 14 0c0-3.5-2-7-7-13z"/>
+            <path d="M12 10v9M9 14l3-3 3 3"/>
+          </svg>
+        </div>
+        <span class="text-xl font-bold tracking-tight text-slate-900">Pilahi<span class="text-emerald-600">.ai</span></span>
+      </div>
+      <div class="flex items-center gap-3 text-xs sm:text-sm">
+        <span id="model-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-medium border border-emerald-200">
+          <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+          Akurasi 91,69%
+        </span>
+        <a href="#riwayat" class="text-slate-600 hover:text-emerald-700 font-medium transition">Riwayat</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+    <!-- Hero compact above-the-fold -->
+    <section class="text-center max-w-2xl mx-auto mb-6">
+      <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+        Pilah sampah lebih tepat dalam <span class="text-emerald-600">satu foto</span>
+      </h1>
+      <p class="mt-2 text-sm sm:text-base text-slate-600">
+        Identifikasi 9 jenis sampah otomatis dan temukan warna tempat sampah serta tips penanganannya.
+      </p>
+    </section>
+
+    <!-- Scanner + Result Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Left: Upload / Camera Card -->
+      <section class="lg:col-span-6 bg-white rounded-2xl shadow-sm border border-emerald-100 p-4 sm:p-5">
+        <!-- Mode Toggle -->
+        <div class="flex bg-slate-100 rounded-xl p-1 mb-4 text-sm font-medium">
+          <button id="tab-upload" type="button" class="flex-1 py-2 rounded-lg bg-white text-emerald-700 shadow-sm transition">
+            Unggah Foto
+          </button>
+          <button id="tab-camera" type="button" class="flex-1 py-2 rounded-lg text-slate-600 hover:text-slate-900 transition">
+            Kamera Langsung
+          </button>
+        </div>
+
+        <!-- Upload Panel -->
+        <div id="panel-upload">
+          <label id="drop-zone" for="file-input"
+            class="block relative border-2 border-dashed border-emerald-200 hover:border-emerald-500 rounded-2xl p-6 text-center cursor-pointer transition bg-emerald-50/40 min-h-[260px] flex flex-col items-center justify-center">
+            <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" class="hidden" />
+            <div id="upload-placeholder" class="flex flex-col items-center">
+              <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-3">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+              </div>
+              <p class="font-semibold text-slate-800">Tarik & letakkan foto atau klik untuk memilih</p>
+              <p class="text-xs text-slate-500 mt-1">JPG, PNG, atau WEBP • Maksimal 5 MB</p>
+            </div>
+            <img id="preview-img" alt="Preview sampah" class="hidden max-h-64 w-auto rounded-xl object-contain shadow-sm" />
+          </label>
+        </div>
+
+        <!-- Camera Panel -->
+        <div id="panel-camera" class="hidden">
+          <div class="relative bg-slate-900 rounded-2xl overflow-hidden min-h-[260px] flex items-center justify-center">
+            <video id="camera-video" autoplay playsinline class="w-full max-h-72 object-cover"></video>
+            <canvas id="camera-canvas" class="hidden"></canvas>
+            <p id="camera-error" class="hidden text-center text-sm text-amber-200 px-6"></p>
+          </div>
+          <div class="mt-3 flex gap-2">
+            <button id="btn-snap" type="button"
+              class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl transition">
+              Ambil Foto & Analisis
+            </button>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div id="upload-actions" class="mt-4 flex gap-2">
+          <button id="btn-analyze" type="button" disabled
+            class="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-semibold py-2.5 rounded-xl transition flex items-center justify-center gap-2">
+            <span id="btn-analyze-text">Analisis Sampah</span>
+            <svg id="btn-spinner" class="hidden animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+            </svg>
+          </button>
+          <button id="btn-reset" type="button" class="hidden px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium transition">
+            Ganti
+          </button>
+        </div>
+
+        <!-- Error Box -->
+        <div id="error-box" class="hidden mt-3 p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700"></div>
+      </section>
+
+      <!-- Right: Result Card -->
+      <section class="lg:col-span-6 bg-white rounded-2xl shadow-sm border border-emerald-100 p-4 sm:p-5 min-h-[340px] flex flex-col">
+        <!-- Empty state -->
+        <div id="result-empty" class="flex-1 flex flex-col items-center justify-center text-center py-10 px-4">
+          <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+          </div>
+          <p class="font-semibold text-slate-700">Hasil analisis akan muncul di sini</p>
+          <p class="text-xs text-slate-500 mt-1 max-w-xs">Pastikan objek sampah terlihat jelas dengan pencahayaan cukup untuk akurasi terbaik.</p>
+          <div class="mt-5 flex flex-wrap justify-center gap-2 text-xs">
+            <span class="px-2.5 py-1 rounded-full bg-green-100 text-green-800 font-medium">Organik (Hijau)</span>
+            <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-medium">Anorganik (Kuning/Biru)</span>
+            <span class="px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 font-medium">Residu (Abu/Merah)</span>
+          </div>
+        </div>
+
+        <!-- Filled result -->
+        <div id="result-content" class="hidden fade-in">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <span id="res-bin-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold mb-2">
+                Tong Hijau • Organik
+              </span>
+              <h2 id="res-label-id" class="text-2xl font-extrabold text-slate-900">Sisa Makanan</h2>
+              <p id="res-class-en" class="text-xs text-slate-500 mt-0.5">Food Organics</p>
+            </div>
+            <div class="text-right">
+              <div id="res-conf" class="text-2xl font-extrabold text-emerald-700">94%</div>
+              <div id="res-time" class="text-[11px] text-slate-400">120 ms</div>
+            </div>
+          </div>
+
+          <!-- Low confidence warning -->
+          <div id="res-warning" class="hidden mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+            <strong>Tingkat keyakinan di bawah 60%.</strong> Coba foto ulang dari jarak lebih dekat, dengan pencahayaan lebih terang dan latar belakang polos.
+          </div>
+
+          <!-- Top 3 Predictions -->
+          <div class="mt-5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2.5">3 Prediksi Teratas</h3>
+            <div id="res-top3" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Disposal Tips -->
+          <div class="mt-5 pt-4 border-t border-slate-100">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Tips Penanganan</h3>
+            <ul id="res-tips" class="space-y-1.5 text-sm text-slate-700 list-disc pl-5"></ul>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Stats & LocalStorage History -->
+    <section id="riwayat" class="mt-8 bg-white rounded-2xl shadow-sm border border-emerald-100 p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 class="text-lg font-bold text-slate-900">Statistik & Riwayat Pemilahan</h2>
+        <button id="btn-clear-history" type="button" class="text-xs text-slate-500 hover:text-red-600 font-medium transition">
+          Hapus Riwayat
+        </button>
+      </div>
+
+      <!-- Counters -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+        <div class="rounded-xl bg-slate-50 p-3 border border-slate-100">
+          <div class="text-xs text-slate-500">Total Dipilah</div>
+          <div id="stat-total" class="text-2xl font-extrabold text-slate-900 mt-0.5">0</div>
+        </div>
+        <div class="rounded-xl bg-green-50 p-3 border border-green-100">
+          <div class="text-xs text-green-700">Organik</div>
+          <div id="stat-organic" class="text-2xl font-extrabold text-green-700 mt-0.5">0</div>
+        </div>
+        <div class="rounded-xl bg-amber-50 p-3 border border-amber-100">
+          <div class="text-xs text-amber-700">Anorganik / Daur Ulang</div>
+          <div id="stat-inorganic" class="text-2xl font-extrabold text-amber-700 mt-0.5">0</div>
+        </div>
+        <div class="rounded-xl bg-slate-100 p-3 border border-slate-200">
+          <div class="text-xs text-slate-600">Residu / Khusus</div>
+          <div id="stat-residue" class="text-2xl font-extrabold text-slate-700 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <div id="history-list" class="divide-y divide-slate-100 text-sm">
+        <p class="text-slate-400 text-xs py-2">Belum ada riwayat. Mulai unggah atau foto sampah di atas.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="py-6 text-center text-xs text-slate-500">
+    Pilahi.ai • Ditenagai ConvNeXt-Base & Backpropagation Divide-and-Conquer (RealWaste 9 Kelas)
+  </footer>
+
+  <script>
+    const HISTORY_KEY = "pilahi_ai_history_v1";
+    let selectedFile = null;
+    let cameraStream = null;
+
+    const tabUpload = document.getElementById("tab-upload");
+    const tabCamera = document.getElementById("tab-camera");
+    const panelUpload = document.getElementById("panel-upload");
+    const panelCamera = document.getElementById("panel-camera");
+    const uploadActions = document.getElementById("upload-actions");
+
+    const dropZone = document.getElementById("drop-zone");
+    const fileInput = document.getElementById("file-input");
+    const uploadPlaceholder = document.getElementById("upload-placeholder");
+    const previewImg = document.getElementById("preview-img");
+    const btnAnalyze = document.getElementById("btn-analyze");
+    const btnAnalyzeText = document.getElementById("btn-analyze-text");
+    const btnSpinner = document.getElementById("btn-spinner");
+    const btnReset = document.getElementById("btn-reset");
+    const errorBox = document.getElementById("error-box");
+
+    const cameraVideo = document.getElementById("camera-video");
+    const cameraCanvas = document.getElementById("camera-canvas");
+    const cameraError = document.getElementById("camera-error");
+    const btnSnap = document.getElementById("btn-snap");
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.classList.remove("hidden");
+    }
+
+    function clearError() {
+      errorBox.classList.add("hidden");
+      errorBox.textContent = "";
+    }
+
+    function stopCamera() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+      }
+      cameraVideo.srcObject = null;
+    }
+
+    async function startCamera() {
+      clearError();
+      cameraError.classList.add("hidden");
+      cameraVideo.classList.remove("hidden");
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        cameraVideo.classList.add("hidden");
+        cameraError.textContent = "Browser ini tidak mendukung akses kamera langsung (memerlukan HTTPS atau browser modern). Gunakan tab Unggah Foto.";
+        cameraError.classList.remove("hidden");
+        return;
+      }
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false,
+        });
+        cameraVideo.srcObject = cameraStream;
+      } catch (err) {
+        cameraVideo.classList.add("hidden");
+        cameraError.textContent = "Izin kamera ditolak atau tidak tersedia. Pastikan menggunakan HTTPS atau beralih ke tab Unggah Foto.";
+        cameraError.classList.remove("hidden");
+      }
+    }
+
+    tabUpload.addEventListener("click", () => {
+      stopCamera();
+      tabUpload.classList.add("bg-white", "text-emerald-700", "shadow-sm");
+      tabUpload.classList.remove("text-slate-600");
+      tabCamera.classList.remove("bg-white", "text-emerald-700", "shadow-sm");
+      tabCamera.classList.add("text-slate-600");
+      panelUpload.classList.remove("hidden");
+      uploadActions.classList.remove("hidden");
+      panelCamera.classList.add("hidden");
+    });
+
+    tabCamera.addEventListener("click", () => {
+      tabCamera.classList.add("bg-white", "text-emerald-700", "shadow-sm");
+      tabCamera.classList.remove("text-slate-600");
+      tabUpload.classList.remove("bg-white", "text-emerald-700", "shadow-sm");
+      tabUpload.classList.add("text-slate-600");
+      panelUpload.classList.add("hidden");
+      uploadActions.classList.add("hidden");
+      panelCamera.classList.remove("hidden");
+      startCamera();
+    });
+
+    function setFile(file) {
+      clearError();
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) {
+        showError("Ukuran file melebihi batas maksimal 5 MB.");
+        return;
+      }
+      selectedFile = file;
+      const url = URL.createObjectURL(file);
+      previewImg.src = url;
+      previewImg.classList.remove("hidden");
+      uploadPlaceholder.classList.add("hidden");
+      btnAnalyze.disabled = false;
+      btnReset.classList.remove("hidden");
+    }
+
+    fileInput.addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) setFile(e.target.files[0]);
+    });
+
+    ["dragenter", "dragover"].forEach(ev => {
+      dropZone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropZone.classList.add("border-emerald-500", "bg-emerald-50");
+      });
+    });
+    ["dragleave", "drop"].forEach(ev => {
+      dropZone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove("border-emerald-500", "bg-emerald-50");
+      });
+    });
+    dropZone.addEventListener("drop", (e) => {
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]);
+    });
+
+    btnReset.addEventListener("click", () => {
+      selectedFile = null;
+      fileInput.value = "";
+      previewImg.classList.add("hidden");
+      previewImg.src = "";
+      uploadPlaceholder.classList.remove("hidden");
+      btnAnalyze.disabled = true;
+      btnReset.classList.add("hidden");
+      clearError();
+    });
+
+    async function predictFile(file) {
+      clearError();
+      btnAnalyze.disabled = true;
+      btnSnap.disabled = true;
+      btnAnalyzeText.textContent = "Menganalisis...";
+      btnSpinner.classList.remove("hidden");
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      try {
+        const resp = await fetch("/api/predict", { method: "POST", body: formData });
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.detail || "Gagal memproses gambar.");
+        }
+        renderResult(data);
+        saveHistory(data);
+      } catch (err) {
+        showError(err.message || "Tidak dapat terhubung ke server.");
+      } finally {
+        btnAnalyze.disabled = !selectedFile;
+        btnSnap.disabled = false;
+        btnAnalyzeText.textContent = "Analisis Sampah";
+        btnSpinner.classList.add("hidden");
+      }
+    }
+
+    btnAnalyze.addEventListener("click", () => {
+      if (selectedFile) predictFile(selectedFile);
+    });
+
+    btnSnap.addEventListener("click", () => {
+      if (!cameraVideo.videoWidth) {
+        showError("Kamera belum siap. Tunggu sebentar lalu coba lagi.");
+        return;
+      }
+      cameraCanvas.width = cameraVideo.videoWidth;
+      cameraCanvas.height = cameraVideo.videoHeight;
+      cameraCanvas.getContext("2d").drawImage(cameraVideo, 0, 0);
+      cameraCanvas.toBlob((blob) => {
+        if (blob) {
+          const file = new File([blob], "camera_capture.jpg", { type: "image/jpeg" });
+          predictFile(file);
+        }
+      }, "image/jpeg", 0.92);
+    });
+
+    function renderResult(data) {
+      document.getElementById("result-empty").classList.add("hidden");
+      const content = document.getElementById("result-content");
+      content.classList.remove("hidden");
+
+      const badge = document.getElementById("res-bin-badge");
+      badge.textContent = `Tong ${data.bin_color} • ${data.bin_category}`;
+      badge.style.backgroundColor = data.bin_bg;
+      badge.style.color = data.bin_hex;
+
+      document.getElementById("res-label-id").textContent = data.label_id;
+      document.getElementById("res-class-en").textContent = data.predicted_class;
+      document.getElementById("res-conf").textContent = `${data.confidence.toFixed(1)}%`;
+      document.getElementById("res-time").textContent = `${data.inference_time_ms.toFixed(0)} ms`;
+
+      const warn = document.getElementById("res-warning");
+      if (data.low_confidence) warn.classList.remove("hidden");
+      else warn.classList.add("hidden");
+
+      const top3El = document.getElementById("res-top3");
+      top3El.innerHTML = data.top_predictions.map(item => `
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="font-medium text-slate-800">${item.label_id} <span class="text-slate-400">(${item.class_name})</span></span>
+            <span class="font-semibold text-slate-700">${item.confidence.toFixed(1)}%</span>
+          </div>
+          <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+            <div class="h-2 rounded-full transition-all duration-300" style="width:${Math.max(2, item.confidence)}%; background-color:${item.bin_hex};"></div>
+          </div>
+        </div>
+      `).join("");
+
+      const tipsEl = document.getElementById("res-tips");
+      tipsEl.innerHTML = data.disposal_tips.map(t => `<li>${t}</li>`).join("");
+    }
+
+    function loadHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(data) {
+      const items = loadHistory();
+      items.unshift({
+        label_id: data.label_id,
+        predicted_class: data.predicted_class,
+        bin_category: data.bin_category,
+        bin_hex: data.bin_hex,
+        bin_bg: data.bin_bg,
+        confidence: data.confidence,
+        ts: new Date().toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" }),
+      });
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, 30)));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const items = loadHistory();
+      let organic = 0, inorganic = 0, residue = 0;
+      items.forEach(it => {
+        if (it.bin_category.startsWith("Organik")) organic++;
+        else if (it.bin_category.startsWith("Anorganik")) inorganic++;
+        else residue++;
+      });
+      document.getElementById("stat-total").textContent = items.length;
+      document.getElementById("stat-organic").textContent = organic;
+      document.getElementById("stat-inorganic").textContent = inorganic;
+      document.getElementById("stat-residue").textContent = residue;
+
+      const listEl = document.getElementById("history-list");
+      if (!items.length) {
+        listEl.innerHTML = `<p class="text-slate-400 text-xs py-2">Belum ada riwayat. Mulai unggah atau foto sampah di atas.</p>`;
+        return;
+      }
+      listEl.innerHTML = items.slice(0, 10).map(it => `
+        <div class="py-2.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${it.bin_hex};"></span>
+            <div class="truncate">
+              <span class="font-medium text-slate-800">${it.label_id}</span>
+              <span class="text-xs text-slate-400 ml-1">${it.bin_category}</span>
+            </div>
+          </div>
+          <div class="text-right shrink-0 text-xs">
+            <span class="font-semibold text-slate-700">${it.confidence.toFixed(1)}%</span>
+            <span class="text-slate-400 ml-2 hidden sm:inline">${it.ts}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("btn-clear-history").addEventListener("click", () => {
+      localStorage.removeItem(HISTORY_KEY);
+      renderHistory();
+    });
+
+    // Hydrate accuracy badge from /health
+    fetch("/health").then(r => r.json()).then(d => {
+      if (d && typeof d.accuracy === "number") {
+        const el = document.getElementById("model-badge");
+        el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-600"></span> Akurasi ${(d.accuracy * 100).toFixed(2).replace(".", ",")}%`;
+      }
+    }).catch(() => {});
+
+    renderHistory();
+  </script>
+</body>
+</html>

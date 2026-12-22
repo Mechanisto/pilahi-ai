@@ -4,6 +4,7 @@ import logging
 import os
 import pickle
 import time
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -13,11 +14,8 @@ from app.waste_info import DEFAULT_CLASSES, WASTE_INFO
 
 logger = logging.getLogger("pilahi.model")
 
-IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
-IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
-
-def param_layout(layer_dims: tuple[int, ...]) -> tuple[list[tuple[tuple[int, int, tuple[int, int]], tuple[int, int, tuple[int, int]]]], int]:
+def param_layout(layer_dims: tuple[int, ...]):
     """Exact DCBP flat parameter layout: W1, b1, W2, b2, ..., WL, bL."""
     slices = []
     offset = 0
@@ -32,7 +30,7 @@ def param_layout(layer_dims: tuple[int, ...]) -> tuple[list[tuple[tuple[int, int
     return slices, offset
 
 
-def unpack_flat(flat: np.ndarray, layout: list) -> tuple[list[np.ndarray], list[np.ndarray]]:
+def unpack_flat(flat: np.ndarray, layout: list):
     weights, biases = [], []
     for (ws, we, wshape), (bs, be, bshape) in layout:
         weights.append(flat[ws:we].reshape(wshape))
@@ -50,16 +48,16 @@ class PilahiModelService:
     def __init__(
         self,
         model_path: str = "models/best_dcbp.pkl",
+        onnx_path: str = "models/feature_extractor.onnx",
         scaler_path: str | None = "models/scaler_convnext_base_224_aug4x.joblib",
         use_tta: bool = True,
         load_backbone: bool = True,
-        img_size: int = 224,
     ) -> None:
         self.model_path = model_path
+        self.onnx_path = onnx_path
         self.scaler_path = scaler_path
         self.use_tta = use_tta
         self.load_backbone = load_backbone
-        self.img_size = img_size
 
         self.layer_dims: tuple[int, ...] = (1024, 512, 256, 9)
         self.classes: list[str] = list(DEFAULT_CLASSES)
@@ -67,9 +65,23 @@ class PilahiModelService:
         self.weights: list[np.ndarray] = []
         self.biases: list[np.ndarray] = []
         self.scaler: Any = None
-        self.backbone: Any = None
-        self.device: str = "cpu"
+        self.extractor: Any = None
+        self.device: str = "cpu (onnxruntime)"
         self.is_ready: bool = False
+
+    def _resolve_onnx_path(self) -> Path:
+        candidates = [
+            Path(self.onnx_path),
+            Path(__file__).resolve().parent / "feature_extractor.onnx",
+            Path("models/feature_extractor.onnx"),
+        ]
+        for cand in candidates:
+            if cand.is_file():
+                return cand
+        raise FileNotFoundError(
+            "File feature_extractor.onnx tidak ditemukan. "
+            "Salin feature_extractor.onnx ke models/feature_extractor.onnx atau app/feature_extractor.onnx."
+        )
 
     def load(self) -> None:
         if not os.path.isfile(self.model_path):
@@ -92,70 +104,45 @@ class PilahiModelService:
                 f"Shape flat_params tidak sesuai: dapat {flat_params.shape}, harap ({expected_size},)"
             )
         self.weights, self.biases = unpack_flat(flat_params, layout)
-        logger.info("Loaded best_dcbp.pkl | layer_dims=%s | params=%d | acc=%.4f",
-                    self.layer_dims, expected_size, self.accuracy)
+        logger.info(
+            "Loaded best_dcbp.pkl | layer_dims=%s | params=%d | acc=%.4f",
+            self.layer_dims, expected_size, self.accuracy
+        )
 
-        # Load StandardScaler (optional but strongly recommended for matching training distribution)
         if self.scaler_path and os.path.isfile(self.scaler_path):
             import joblib
             self.scaler = joblib.load(self.scaler_path)
             logger.info("Loaded StandardScaler from %s", self.scaler_path)
         else:
             logger.warning(
-                "Scaler tidak ditemukan di '%s'. Prediksi tetap berjalan tanpa StandardScaler, "
-                "tetapi sangat disarankan menyertakan scaler_convnext_base_224_aug4x.joblib agar akurasi optimal.",
+                "Scaler tidak ditemukan di '%s'. Prediksi berjalan tanpa StandardScaler.",
                 self.scaler_path,
             )
 
         if self.load_backbone:
-            self._load_convnext_backbone()
+            from app.feature_extractor import ConvNeXtONNXExtractor
+            resolved_onnx = self._resolve_onnx_path()
+            self.extractor = ConvNeXtONNXExtractor(model_path=resolved_onnx)
+            logger.info("Loaded ConvNeXtONNXExtractor from %s", resolved_onnx)
 
         self.is_ready = True
 
-    def _load_convnext_backbone(self) -> None:
-        import torch
-        import torch.nn as nn
-        from torchvision import models
-
-        self.device = "cuda" if torch.cuda.is_available() else "cpu"
-        net = models.convnext_base(weights=models.ConvNeXt_Base_Weights.IMAGENET1K_V1)
-        net.classifier = nn.Sequential(nn.Flatten(1))
-        net.eval()
-        for p in net.parameters():
-            p.requires_grad = False
-        self.backbone = net.to(self.device)
-        logger.info("Loaded frozen ConvNeXt-Base backbone on %s", self.device)
-
-    def _pil_to_normalized_tensor(self, image: Image.Image) -> np.ndarray:
-        img = image.resize((self.img_size, self.img_size), Image.Resampling.BICUBIC)
-        arr = np.asarray(img, dtype=np.float32) / 255.0
-        arr = (arr - IMAGENET_MEAN) / IMAGENET_STD
-        return np.transpose(arr, (2, 0, 1))  # CHW
-
     def extract_features(self, image: Image.Image) -> np.ndarray:
-        if self.backbone is None:
-            raise RuntimeError("Backbone ConvNeXt-Base belum dimuat.")
-
-        import torch
+        if self.extractor is None:
+            raise RuntimeError("ConvNeXtONNXExtractor belum dimuat.")
 
         img_rgb = ImageOps.exif_transpose(image).convert("RGB")
-        views = [self._pil_to_normalized_tensor(img_rgb)]
+        feat = self.extractor.extract(img_rgb).astype(np.float32)
         if self.use_tta:
-            img_flip = ImageOps.mirror(img_rgb)
-            views.append(self._pil_to_normalized_tensor(img_flip))
+            feat_flip = self.extractor.extract(ImageOps.mirror(img_rgb)).astype(np.float32)
+            feat = 0.5 * (feat + feat_flip)
 
-        batch_np = np.stack(views, axis=0)
-        with torch.no_grad():
-            xb = torch.from_numpy(batch_np).to(self.device, dtype=torch.float32)
-            emb = self.backbone(xb).cpu().numpy().astype(np.float32)
-
-        feat = emb.mean(axis=0, keepdims=True)  # (1, 1024)
+        feat = feat[None, :]  # (1, 1024)
         if self.scaler is not None:
             feat = self.scaler.transform(feat).astype(np.float32)
         return feat
 
     def forward_mlp(self, feat: np.ndarray) -> np.ndarray:
-        """Pure NumPy DCBP forward pass: ReLU hidden layers + Softmax output."""
         A = np.asarray(feat, dtype=np.float32)
         if A.ndim == 1:
             A = A[None, :]

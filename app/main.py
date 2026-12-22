@@ -21,6 +21,7 @@ ALLOWED_MIME_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 
 MODEL_PATH = os.getenv("MODEL_PATH", "models/best_dcbp.pkl")
+ONNX_PATH = os.getenv("ONNX_PATH", "models/feature_extractor.onnx")
 SCALER_PATH = os.getenv("SCALER_PATH", "models/scaler_convnext_base_224_aug4x.joblib")
 USE_TTA = os.getenv("USE_TTA", "true").strip().lower() in {"1", "true", "yes"}
 ALLOWED_ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
@@ -28,6 +29,7 @@ ALLOWED_ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 service = PilahiModelService(
     model_path=MODEL_PATH,
+    onnx_path=ONNX_PATH,
     scaler_path=SCALER_PATH,
     use_tta=USE_TTA,
     load_backbone=True,
